@@ -251,12 +251,23 @@ async function enrichExistingProspect(
   db[targetIndex] = { ...db[targetIndex], ...jsonPatch };
   fs.writeFileSync(dbPath, JSON.stringify(db, null, 2), 'utf8');
 
-  const { error } = await supabase.from('prospects').update(supabasePatch).eq('id', id);
-  if (error) {
-    throw new Error(`Error actualizando ${id} en Supabase: ${error.message}`);
+  let supabaseSynced = false;
+  let supabaseError = null;
+
+  try {
+    const { error } = await supabase.from('prospects').update(supabasePatch).eq('id', id);
+    if (error) {
+      supabaseError = error.message;
+      console.warn(`[Supabase Sync] Advertencia actualizando ${id}: ${error.message}`);
+    } else {
+      supabaseSynced = true;
+    }
+  } catch (err) {
+    supabaseError = err.message || String(err);
+    console.warn(`[Supabase Sync] No se pudo conectar con Supabase al actualizar ${id} (${err.code || err.message}).`);
   }
 
-  return { id, totalJsonCount: db.length };
+  return { id, totalJsonCount: db.length, supabaseSynced, supabaseError };
 }
 
 module.exports = {
